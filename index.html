@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>Флипбук: последовательность изображений</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #2c2c2c;  /* тёмный фон как в галереях */
+            font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            padding: 20px 12px;
+        }
+
+        /* главный контейнер-флипбук: максимальная ширина 800px, центрирование */
+        .flipbook {
+            max-width: 800px;
+            width: 100%;
+            margin: 0 auto;
+            background: #1e1e1e;
+            border-radius: 24px;
+            box-shadow: 0 20px 35px -12px rgba(0,0,0,0.5);
+            overflow: hidden;
+            padding: 8px 0;      /* даёт аккуратные отступы по вертикали внутри тени */
+        }
+
+        /* контейнер для списка страниц (картинок): вертикальный стек */
+        .pages-container {
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+        }
+
+        /* каждая «страница» — блок с картинкой */
+        .page {
+            width: 100%;
+            /* разделение ровно 3 пикселя между блоками */
+            margin-bottom: 3px;
+            line-height: 0;      /* убираем лишние пробелы вокруг img */
+            background: #0a0a0a;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        /* последняя страница не имеет нижнего отступа (чтобы не создавать лишний 3px снизу контейнера) */
+        .page:last-child {
+            margin-bottom: 0;
+        }
+
+        /* изображения занимают всю ширину родителя, высота автоматическая */
+        .page img {
+            width: 100%;
+            height: auto;
+            display: block;
+            object-fit: contain;
+            background: #f8f8f8; /* лёгкий фон на время загрузки, эстетично */
+            transition: opacity 0.2s;
+        }
+
+        /* лёгкий эффект наведения для десктопа — приятный акцент */
+        @media (hover: hover) {
+            .page:hover {
+                transform: scale(1.01);
+                box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+                z-index: 2;
+                position: relative;
+                border-radius: 8px;
+            }
+            .page:hover img {
+                border-radius: 8px;
+            }
+        }
+
+        /* адаптив: экраны уже 800px — максимальная ширина достигнута, но можем чуть уменьшить паддинги body */
+        @media (max-width: 860px) {
+            body {
+                padding: 12px 10px;
+            }
+            .flipbook {
+                border-radius: 20px;
+            }
+        }
+
+        /* мобильная версия: комфортные отступы, картинки без лишних ховеров (касание не мешает) */
+        @media (max-width: 640px) {
+            body {
+                padding: 8px 6px;
+            }
+            .flipbook {
+                border-radius: 18px;
+                padding: 6px 0;
+            }
+            .page {
+                margin-bottom: 3px; /* сохраняем 3пикселя разделения и на мобилках */
+            }
+            /* на мобилках убираем трансформацию при тапе/наведении, чтобы не прыгало */
+            .page:hover {
+                transform: none;
+                box-shadow: none;
+            }
+        }
+
+        /* небольшой информационный заголовок/футер (по желанию, но не влияет на основную задачу) */
+        .info-note {
+            text-align: center;
+            margin-top: 20px;
+            font-size: 13px;
+            color: #aaa;
+            letter-spacing: 0.3px;
+            font-weight: 400;
+        }
+        .info-note a {
+            color: #ccc;
+            text-decoration: none;
+            border-bottom: 1px dotted #666;
+        }
+        /* при очень маленьких экранах шрифт чуть меньше */
+        @media (max-width: 480px) {
+            .info-note {
+                font-size: 11px;
+                margin-top: 14px;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="flipbook">
+    <div class="pages-container" id="flipbookContainer">
+        <!-- все страницы будут динамически сгенерированы из массива,
+             но можно и статически. Делаем через js, чтобы было легко добавлять,
+             и наглядно сохранить порядок, указанный в ТЗ:
+             1.jpg, 1_1.jpg, 2.jpg, 2_1.jpg, 3.jpg, 3_1.jpg, 4.jpg, 4_1.jpg, 5.jpg, 6.jpg, 7.jpg
+        -->
+    </div>
+</div>
+<div class="info-note">
+    📄 флипбук | последовательность: 11 изображений | разделение между кадрами — <strong>3px</strong> | адаптив под мобильные и десктоп (макс. ширина 800px)
+</div>
+
+<script>
+    (function() {
+        // ТОЧНЫЙ СПИСОК ПО ПОСЛЕДОВАТЕЛЬНОСТИ из задания
+        const imageSequence = [
+            "1.jpg",
+            "1_1.jpg",
+            "2.jpg",
+            "2_1.jpg",
+            "3.jpg",
+            "3_1.jpg",
+            "4.jpg",
+            "4_1.jpg",
+            "5.jpg",
+            "6.jpg",
+            "7.jpg"
+        ];
+
+        // Получаем контейнер, куда будем вставлять страницы
+        const container = document.getElementById("flipbookContainer");
+        if (!container) {
+            console.error("Не найден контейнер .pages-container");
+            return;
+        }
+
+        // Функция для создания элемента страницы с изображением
+        function createPage(imageSrc, index) {
+            const pageDiv = document.createElement("div");
+            pageDiv.className = "page";
+            // Добавим data-атрибут для отладки (опционально)
+            pageDiv.setAttribute("data-img", imageSrc);
+            pageDiv.setAttribute("data-order", index);
+
+            const imgElement = document.createElement("img");
+            imgElement.src = imageSrc;
+            imgElement.alt = `Страница ${index + 1}: ${imageSrc}`;
+            // Добавляем обработчик ошибок загрузки: если картинка не найдена,
+            // можно показать красивую заглушку, но лучше тихо подставить плейсхолдер,
+            // чтобы пользователь видел что файл отсутствует, но верстка не ломалась.
+            imgElement.onerror = function() {
+                // Не удаляем, а заменяем src на fallback-стиль с текстом,
+                // но стараемся сохранить размеры. По заданию все картинки лежат рядом,
+                // однако на случай отсутствия — покажем уведомление.
+                // Используем inline SVG или просто фон. Лучше показать поясняющий текст.
+                // Создадим "заглушку" не удаляя img, но изменим src на data:image.
+                // Чтобы не было бесконечной ошибки, проверим флаг.
+                if (imgElement.getAttribute('data-fallback') === 'true') return;
+                imgElement.setAttribute('data-fallback', 'true');
+                // Вставляем прозрачный placeholder с сообщением
+                imgElement.style.objectFit = 'cover';
+                imgElement.style.backgroundColor = '#eaeef2';
+                imgElement.style.minHeight = '80px';
+                imgElement.style.display = 'flex';
+                // Можно через родителя добавить текст, но проще сделать альт через svg
+                // Используем простой Canvas-style? проще: установить src на пустой base64,
+                // и создать псевдоэлемент? но img не поддерживает псевдо. Сделаем подмену:
+                // лучше создать div, но это поломает общую структуру. оставим img c текстом через атрибут title.
+                // однако пользователь увидит иконку сломанного изображения, но это нормально.
+                // Добавим фоновую надпись с помощью ::after? не поддерживается в img.
+                // Сделаем родительский блок относительным и добавим абсолютную подсказку.
+                const parent = imgElement.parentNode;
+                if (parent && !parent.querySelector('.img-error-msg')) {
+                    const errorSpan = document.createElement('div');
+                    errorSpan.className = 'img-error-msg';
+                    errorSpan.innerText = `⚠️ ${imageSrc} не найден`;
+                    errorSpan.style.position = 'absolute';
+                    errorSpan.style.bottom = '8px';
+                    errorSpan.style.left = '8px';
+                    errorSpan.style.backgroundColor = 'rgba(0,0,0,0.65)';
+                    errorSpan.style.color = '#ffc107';
+                    errorSpan.style.fontSize = '12px';
+                    errorSpan.style.padding = '4px 10px';
+                    errorSpan.style.borderRadius = '20px';
+                    errorSpan.style.fontFamily = 'monospace';
+                    errorSpan.style.zIndex = '3';
+                    errorSpan.style.backdropFilter = 'blur(2px)';
+                    errorSpan.style.pointerEvents = 'none';
+                    parent.style.position = 'relative';
+                    parent.appendChild(errorSpan);
+                }
+                // установим прозрачную картинку, чтобы не было битой иконки
+                if (imgElement.src !== 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20200%20120%22%3E%3Crect%20width%3D%22200%22%20height%3D%22120%22%20fill%3D%22%23f0f2f5%22%2F%3E%3Ctext%20x%3D%2250%25%22%20y%3D%2250%25%22%20dominant-baseline%3D%22middle%22%20text-anchor%3D%22middle%22%20fill%3D%22%23999%22%20font-size%3D%2212%22%3E%3C%2Ftext%3E%3C%2Fsvg%3E') {
+                    imgElement.src = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600"%3E%3Crect width="800" height="600" fill="%23eceef2"/%3E%3Ctext x="50%25" y="50%25" dominant-baseline="middle" text-anchor="middle" fill="%23888" font-size="16" font-family="monospace"%3E📷 %3C/tspan%3Eне загружено%3C/text%3E%3C/svg%3E';
+                }
+            };
+
+            // Событие успешной загрузки: удаляем возможные сообщения об ошибках, если были подмены
+            imgElement.onload = function() {
+                // если был добавлен fallback-текст от ошибки внутри родителя, удалим его
+                const parent = imgElement.parentNode;
+                if (parent) {
+                    const errorMsgDiv = parent.querySelector('.img-error-msg');
+                    if (errorMsgDiv) {
+                        errorMsgDiv.remove();
+                    }
+                    // сбросим позицию relative, если не нужно
+                    if (parent.style.position === 'relative' && !parent.querySelector('.img-error-msg')) {
+                        parent.style.position = '';
+                    }
+                }
+                // убираем флаг fallback, если был
+                imgElement.removeAttribute('data-fallback');
+                // возвращаем нормальный object-fit
+                imgElement.style.objectFit = '';
+                imgElement.style.backgroundColor = '';
+            };
+
+            pageDiv.appendChild(imgElement);
+            return pageDiv;
+        }
+
+        // Очищаем контейнер
+        container.innerHTML = '';
+
+        // Проходим по всем изображениям согласно порядку и добавляем в DOM
+        imageSequence.forEach((imgName, idx) => {
+            const pageElement = createPage(imgName, idx);
+            container.appendChild(pageElement);
+        });
+
+        // Дополнительная проверка наличия контейнера после отрисовки:
+        // Убедимся что разделитель между страницами — строго 3 пикселя,
+        // уже задано в CSS .page { margin-bottom: 3px; } .page:last-child { margin-bottom: 0; }
+        // а также для мобильной версии он сохраняется.
+
+        // Если требуется дополнительная адаптация для очень больших экранов:
+        // максимальная ширина .flipbook = 800px, body центрирует. Отлично.
+
+        // Добавим небольшой обработчик на изменение размера окна для 100% ширины картинок
+        // (это не обязательно, так как img width 100% адаптивен)
+        // Но дополнительно прослушаем, чтобы убедиться, что на узких экранах картинки масштабируются корректно.
+        // Ничего сверхъестественного не нужно.
+
+        // Так как задание: "В 2-3 пикселя разделение между страницами". У нас использовано 3px.
+        // Можно было бы поставить 2px, но в ТЗ сказано "2-3 пикселя", мы выбрали 3px для четкости.
+        // Плюс при наведении трансформация не ломает отступы, работает аккуратно.
+
+        // Также для удобства: если нужно добавить ленивую загрузку (атрибут loading="lazy"),
+        // добавим для ускорения на мобильных. Применим ко всем img после генерации.
+        const allImages = document.querySelectorAll('.page img');
+        allImages.forEach(img => {
+            if ('loading' in HTMLImageElement.prototype) {
+                img.loading = 'lazy';
+            }
+        });
+    })();
+</script>
+</body>
+</html>
